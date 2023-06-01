@@ -1,0 +1,24 @@
+# Python 3.10 target. Databricks Runtime 13.x compatible.
+
+databricks-sdk==0.5.0
+databricks-connect==13.1.0
+snowflake-snowpark-python==1.5.0
+snowflake-ml-python==1.0.6
+snowflake-connector-python==3.0.4
+
+mlflow==2.4.1
+pyspark==3.4.0
+delta-spark==2.4.0
+
+xgboost==1.7.6
+scikit-learn==1.2.2
+pandas==2.0.2
+numpy==1.24.3
+
+fastapi==0.100.0
+pydantic==1.10.8
+
+boto3==1.28.0
+python-dotenv==1.0.0
+
+pytest==7.4.0
