@@ -1,0 +1,120 @@
+# databricks-snowflake-ml-platform
+
+Telco churn prediction platform that reads customer data from Snowflake, engineers features
+with Snowpark ML, trains an XGBoost model on Databricks with MLflow tracking, promotes the
+model through the MLflow Model Registry, and deploys it to a Databricks Model Serving
+endpoint. Inference is logged to a Databricks inference table for basic drift monitoring.
+
+## Problem
+
+A regional wireless carrier wants a monthly churn prediction refresh. Customer data lives in
+Snowflake (billing, plan, usage, complaints). Data engineering owns Snowflake, ML owns
+Databricks. This repo shows the path from raw Snowflake tables to a served model without
+copying data twice, using Snowpark for the heavy feature transforms and Databricks for
+training and serving.
+
+## Stack
+
+* Snowflake (source tables) + Snowpark ML 1.0 for feature engineering
+* Databricks (Runtime 13.x) for training, MLflow tracking, Feature Store, Model Serving
+* MLflow 2.4 registry with dev / staging / production stages
+* XGBoost 1.7 classifier, scikit-learn preprocessors
+* Terraform for the Databricks workspace + Snowflake resource skeleton
+* Databricks Workflows for orchestration (features > train > register > deploy)
+
+## Architecture
+
+```
+   Snowflake                Databricks
+   +---------+              +-----------------------------+
+   | RAW     | Snowpark ML  |  Feature Store table        |
+   | tables  | ===========> |  churn_features_gold        |
+   +---------+ (aggregate,  +-----------------------------+
+               one-hot,             |
+               ratios)              v
+                            +-----------------------------+
+                            |  Notebook: train XGB        |
+                            |  MLflow autolog + params    |
+                            +-----------------------------+
+                                    |
+                                    v
+                            +-----------------------------+
+                            |  Model Registry             |
+                            |  dev -> staging -> prod     |
+                            +-----------------------------+
+                                    |
+                                    v
+                            +-----------------------------+
+                            |  Model Serving endpoint     |
+                            |  (churn-scoring-prod)       |
+                            +-----------------------------+
+                                    |
+                                    v
+                            +-----------------------------+
+                            |  Inference table +          |
+                            |  drift probe notebook       |
+                            +-----------------------------+
+```
+
+## Layout
+
+```
+sql/                     snowflake role, database, schema, warehouse setup
+src/features/            snowpark feature transforms, feature store registration
+src/train/               xgboost training + registry promotion helpers
+src/serve/               model serving deploy + smoke client
+src/monitor/             inference table drift probe
+notebooks/               databricks repo notebooks (jupyter format)
+workflows/               databricks workflow yaml
+terraform/               databricks + snowflake resources
+configs/                 catalog names, warehouse names, role names
+tests/                   pytest unit and mock tests
+docs/                    architecture, setup guides, cost notes
+```
+
+## Quick start (local dev)
+
+The training and serving code targets Databricks. Locally you can run the tests and open
+the notebooks. The `docker-compose.yml` spins up a Postgres + MinIO backed MLflow so you
+can iterate without a Databricks cluster.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate            # windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env
+docker compose up -d                 # local mlflow at http://localhost:5000
+pytest -q
+```
+
+For the real Snowflake + Databricks path, see `docs/snowflake_setup.md` and
+`docs/databricks_setup.md`.
+
+## Deploy
+
+```bash
+# 1. provision snowflake objects
+snowsql -f sql/snowflake_setup.sql
+
+# 2. provision databricks workspace + secret scope
+cd terraform && terraform init && terraform apply
+
+# 3. import the workflow
+databricks bundle deploy --target prod
+
+# 4. run once to build features + train + register + deploy endpoint
+databricks bundle run churn_platform_pipeline --target prod
+```
+
+## Cost notes
+
+The Snowpark feature build runs on an `XS` warehouse and finishes in about 4 minutes on
+5M rows (auto-suspend after 60s). Training uses a Databricks `Standard_DS3_v2` single-node
+cluster (2 DBU/hr). Model Serving is scale-to-zero after 30 min idle. Typical monthly cost
+for a monthly refresh cadence sits below $80 in a dev workspace. See `docs/cost_notes.md`.
+
+## Status
+
+Reference implementation. The Snowpark and Databricks calls target real APIs but the code
+paths are exercised in tests with mocked sessions and MLflow clients so the repo runs on a
+laptop.
