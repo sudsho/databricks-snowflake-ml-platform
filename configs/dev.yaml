@@ -1,0 +1,11 @@
+extends: default.yaml
+
+snowflake:
+  warehouse: ML_WH_XS
+
+databricks:
+  catalog: telco_ml_dev
+  serving_endpoint: churn-scoring-dev
+
+metrics:
+  minimum_gate: 0.70

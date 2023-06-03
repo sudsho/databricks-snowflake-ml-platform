@@ -1,0 +1,41 @@
+project: telco_churn
+target_column: CHURN_LABEL
+id_column: CUSTOMER_ID
+
+snowflake:
+  database: TELCO
+  raw_schema: RAW
+  feature_schema: FEATURES
+  gold_schema: GOLD
+  warehouse: ML_WH_XS
+  role: ML_ENGINEER
+
+databricks:
+  catalog: telco_ml
+  schema: churn
+  feature_table: churn_features_gold
+  experiment: /Users/svc_ml/telco_churn
+  model_name: telco_churn_xgb
+  serving_endpoint: churn-scoring-prod
+  inference_table: telco_ml.churn.inference_log
+
+training:
+  test_size: 0.2
+  random_state: 42
+  positive_label: true
+
+xgb:
+  n_estimators: 400
+  max_depth: 6
+  learning_rate: 0.05
+  subsample: 0.9
+  colsample_bytree: 0.9
+  min_child_weight: 5
+  reg_lambda: 1.0
+  scale_pos_weight: 3.0
+  objective: binary:logistic
+  eval_metric: auc
+
+metrics:
+  primary: roc_auc
+  minimum_gate: 0.78
