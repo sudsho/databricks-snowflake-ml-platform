@@ -129,6 +129,22 @@ def add_ratios(df: DataFrame) -> DataFrame:
                 F.lit(0.0),
             ),
         )
+        .with_column(
+            "UNRESOLVED_COMPLAINT_RATIO",
+            F.iff(
+                F.col("COMPLAINT_COUNT") > 0,
+                F.col("UNRESOLVED_COUNT") / F.col("COMPLAINT_COUNT"),
+                F.lit(0.0),
+            ),
+        )
+        .with_column(
+            "ROAMING_PER_VOICE_MIN",
+            F.iff(
+                F.col("AVG_VOICE_MIN") > 0,
+                F.col("SUM_ROAMING_MIN") / F.col("AVG_VOICE_MIN"),
+                F.lit(0.0),
+            ),
+        )
     )
 
 
