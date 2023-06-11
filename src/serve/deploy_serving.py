@@ -1,0 +1,108 @@
+"""
+Create or update a Databricks Model Serving endpoint from a registered model version.
+
+Uses the databricks-sdk 0.5.x API. The endpoint reads whichever model version is in the
+Production stage of the given registered model, with scale-to-zero enabled to keep
+dev-workspace cost low.
+"""
+from __future__ import annotations
+
+import argparse
+import logging
+import os
+import time
+
+from databricks.sdk import WorkspaceClient
+from databricks.sdk.service.serving import (
+    EndpointCoreConfigInput,
+    ServedModelInput,
+    ServedModelInputWorkloadSize,
+)
+
+log = logging.getLogger(__name__)
+
+
+def _served_model(model_name: str, model_version: str, workload_size: str) -> ServedModelInput:
+    return ServedModelInput(
+        model_name=model_name,
+        model_version=model_version,
+        workload_size=ServedModelInputWorkloadSize(workload_size),
+        scale_to_zero_enabled=True,
+        name=f"{model_name.split('.')[-1]}_v{model_version}",
+    )
+
+
+def deploy_endpoint(
+    endpoint_name: str,
+    model_name: str,
+    model_version: str,
+    workload_size: str = "Small",
+    wait_ready: bool = True,
+    wait_timeout_s: int = 600,
+) -> None:
+    w = WorkspaceClient(
+        host=os.environ["DATABRICKS_HOST"],
+        token=os.environ["DATABRICKS_TOKEN"],
+    )
+
+    config = EndpointCoreConfigInput(
+        name=endpoint_name,
+        served_models=[_served_model(model_name, model_version, workload_size)],
+    )
+
+    existing = None
+    try:
+        existing = w.serving_endpoints.get(endpoint_name)
+    except Exception as e:
+        log.info("endpoint %s not found, creating: %s", endpoint_name, e)
+
+    if existing is None:
+        log.info("creating endpoint %s", endpoint_name)
+        w.serving_endpoints.create(name=endpoint_name, config=config)
+    else:
+        log.info("updating endpoint %s to model v%s", endpoint_name, model_version)
+        w.serving_endpoints.update_config(
+            name=endpoint_name,
+            served_models=config.served_models,
+        )
+
+    if wait_ready:
+        _wait_for_ready(w, endpoint_name, wait_timeout_s)
+
+
+def _wait_for_ready(w: WorkspaceClient, endpoint_name: str, timeout_s: int) -> None:
+    deadline = time.time() + timeout_s
+    while time.time() < deadline:
+        ep = w.serving_endpoints.get(endpoint_name)
+        state = getattr(ep.state, "ready", None) or getattr(ep.state, "config_update", None)
+        log.info("endpoint state: %s", state)
+        if str(state).upper().endswith("READY") or str(state).upper() == "READY":
+            return
+        time.sleep(10)
+    raise SystemExit(f"endpoint {endpoint_name} did not become ready within {timeout_s}s")
+
+
+def parse_args() -> argparse.Namespace:
+    p = argparse.ArgumentParser()
+    p.add_argument("--endpoint", required=True)
+    p.add_argument("--model-name", required=True)
+    p.add_argument("--model-version", required=True)
+    p.add_argument("--workload-size", default="Small")
+    p.add_argument("--no-wait", action="store_true")
+    return p.parse_args()
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    args = parse_args()
+    deploy_endpoint(
+        endpoint_name=args.endpoint,
+        model_name=args.model_name,
+        model_version=args.model_version,
+        workload_size=args.workload_size,
+        wait_ready=not args.no_wait,
+    )
+
+
+if __name__ == "__main__":
+    main()
