@@ -1,0 +1,100 @@
+# Databricks Workflow (a.k.a. Databricks Job) definition.
+# Use with `databricks bundle deploy --target <env>` after configuring
+# databricks.yml at the repo root. Left in yaml form so it can be reviewed.
+
+resources:
+  jobs:
+    churn_platform_pipeline:
+      name: telco_churn_pipeline
+      email_notifications:
+        on_failure:
+          - ml-eng-alerts@acme.com
+      schedule:
+        quartz_cron_expression: "0 0 4 1 * ?"  # 04:00 UTC on the 1st of every month
+        timezone_id: UTC
+        pause_status: UNPAUSED
+      job_clusters:
+        - job_cluster_key: shared_small
+          new_cluster:
+            spark_version: 13.3.x-scala2.12
+            node_type_id: Standard_DS3_v2
+            num_workers: 0
+            spark_conf:
+              spark.databricks.cluster.profile: singleNode
+              spark.master: "local[*]"
+            custom_tags:
+              cost_center: ml_eng
+              project: telco_churn
+      tasks:
+        - task_key: features_snowpark
+          job_cluster_key: shared_small
+          notebook_task:
+            notebook_path: /Repos/svc_ml/databricks-snowflake-ml-platform/notebooks/01_features_snowpark
+            base_parameters:
+              as_of: "{{job.start_time.iso_date}}"
+        - task_key: register_feature_store
+          depends_on:
+            - task_key: features_snowpark
+          job_cluster_key: shared_small
+          spark_python_task:
+            python_file: file:./src/features/register_databricks_fs.py
+            parameters:
+              - --catalog
+              - telco_ml
+              - --schema
+              - churn
+              - --table
+              - churn_features_gold
+              - --source
+              - TELCO.FEATURES.CUSTOMER_FEATURES
+        - task_key: train_xgb
+          depends_on:
+            - task_key: register_feature_store
+          job_cluster_key: shared_small
+          notebook_task:
+            notebook_path: /Repos/svc_ml/databricks-snowflake-ml-platform/notebooks/02_train_xgb
+            base_parameters:
+              config: configs/prod.yaml
+              run_name: "{{job.start_time.iso_date}}_prod"
+        - task_key: register_model
+          depends_on:
+            - task_key: train_xgb
+          job_cluster_key: shared_small
+          notebook_task:
+            notebook_path: /Repos/svc_ml/databricks-snowflake-ml-platform/notebooks/03_register_promote
+            base_parameters:
+              stage: Staging
+        - task_key: promote_prod
+          depends_on:
+            - task_key: register_model
+          job_cluster_key: shared_small
+          spark_python_task:
+            python_file: file:./src/train/register_model.py
+            parameters:
+              - --model-name
+              - telco_churn_xgb
+              - --stage
+              - Production
+              - --experiment
+              - /Users/svc_ml/telco_churn
+              - --description
+              - promoted_from_scheduled_run
+        - task_key: deploy_serving
+          depends_on:
+            - task_key: promote_prod
+          job_cluster_key: shared_small
+          spark_python_task:
+            python_file: file:./src/serve/deploy_serving.py
+            parameters:
+              - --endpoint
+              - churn-scoring-prod
+              - --model-name
+              - telco_churn_xgb
+              - --model-version
+              - "{{tasks.promote_prod.output.version}}"
+        - task_key: drift_probe
+          depends_on:
+            - task_key: deploy_serving
+          job_cluster_key: shared_small
+          notebook_task:
+            notebook_path: /Repos/svc_ml/databricks-snowflake-ml-platform/notebooks/05_drift_probe
