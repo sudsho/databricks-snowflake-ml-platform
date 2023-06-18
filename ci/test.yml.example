@@ -1,0 +1,24 @@
+# Rename to .github/workflows/test.yml once the OAuth scope allows workflow files.
+# Kept at ci/test.yml.example intentionally so the plain repo push does not need workflow scope.
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v3
+      - uses: actions/setup-python@v4
+        with:
+          python-version: "3.10"
+      - name: install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: pytest
+        run: pytest -q
