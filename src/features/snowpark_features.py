@@ -77,9 +77,11 @@ def usage_aggregates(session: Session, cfg: FeatureBuildConfig, as_of: str) -> D
     )
     return df.group_by("CUSTOMER_ID").agg(
         F.avg("DATA_GB").alias("AVG_DATA_GB"),
+        F.max("DATA_GB").alias("MAX_DATA_GB"),
         F.avg("VOICE_MIN").alias("AVG_VOICE_MIN"),
         F.avg("SMS_COUNT").alias("AVG_SMS_COUNT"),
         F.sum("ROAMING_MIN").alias("SUM_ROAMING_MIN"),
+        F.count_distinct("USAGE_MONTH").alias("USAGE_MONTHS_ACTIVE"),
     )
 
 
@@ -173,9 +175,11 @@ def build_customer_features(
                 "LATE_PAYMENT_COUNT": 0,
                 "BILL_MONTHS_ACTIVE": 0,
                 "AVG_DATA_GB": 0.0,
+                "MAX_DATA_GB": 0.0,
                 "AVG_VOICE_MIN": 0.0,
                 "AVG_SMS_COUNT": 0.0,
                 "SUM_ROAMING_MIN": 0.0,
+                "USAGE_MONTHS_ACTIVE": 0,
                 "COMPLAINT_COUNT": 0,
                 "UNRESOLVED_COUNT": 0,
             }
