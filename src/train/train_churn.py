@@ -31,6 +31,17 @@ from sklearn.model_selection import train_test_split
 log = logging.getLogger(__name__)
 
 
+def _current_git_sha() -> str:
+    import subprocess
+    try:
+        out = subprocess.check_output(
+            ["git", "rev-parse", "--short", "HEAD"], stderr=subprocess.DEVNULL
+        )
+        return out.decode().strip()
+    except Exception:
+        return "unknown"
+
+
 def load_config(path: str) -> Dict[str, Any]:
     p = Path(path)
     text = p.read_text()
@@ -107,6 +118,8 @@ def train(cfg: Dict[str, Any], run_name: str) -> str:
         mlflow.log_param("n_train", X_train.shape[0])
         mlflow.log_param("n_test", X_test.shape[0])
         mlflow.log_param("positive_rate_train", float(y_train.mean()))
+        mlflow.set_tag("git_sha", _current_git_sha())
+        mlflow.set_tag("project", cfg["project"])
 
         dtrain = xgb.DMatrix(X_train, label=y_train)
         dtest = xgb.DMatrix(X_test, label=y_test)
