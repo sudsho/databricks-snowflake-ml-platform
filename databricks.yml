@@ -1,0 +1,26 @@
+bundle:
+  name: telco_churn_platform
+
+include:
+  - workflows/*.yaml
+
+targets:
+  dev:
+    default: true
+    workspace:
+      host: ${var.databricks_host_dev}
+    variables:
+      env: dev
+  prod:
+    workspace:
+      host: ${var.databricks_host_prod}
+    variables:
+      env: prod
+
+variables:
+  databricks_host_dev:
+    description: dev workspace url
+  databricks_host_prod:
+    description: prod workspace url
+  env:
+    description: environment name
