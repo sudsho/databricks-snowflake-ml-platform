@@ -39,6 +39,7 @@ def deploy_endpoint(
     workload_size: str = "Small",
     wait_ready: bool = True,
     wait_timeout_s: int = 600,
+    traffic_percentage_new: int = 100,
 ) -> None:
     w = WorkspaceClient(
         host=os.environ["DATABRICKS_HOST"],
