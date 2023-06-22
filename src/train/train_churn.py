@@ -132,6 +132,7 @@ def train(cfg: Dict[str, Any], run_name: str) -> str:
             early_stopping_rounds=30,
             verbose_eval=25,
         )
+        mlflow.log_metric("best_iteration", booster.best_iteration)
 
         p_test = booster.predict(dtest)
         metrics = {
