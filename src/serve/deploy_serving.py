@@ -17,6 +17,8 @@ from databricks.sdk.service.serving import (
     EndpointCoreConfigInput,
     ServedModelInput,
     ServedModelInputWorkloadSize,
+    TrafficConfig,
+    Route,
 )
 
 log = logging.getLogger(__name__)
@@ -46,9 +48,14 @@ def deploy_endpoint(
         token=os.environ["DATABRICKS_TOKEN"],
     )
 
+    served = _served_model(model_name, model_version, workload_size)
+    traffic = TrafficConfig(
+        routes=[Route(served_model_name=served.name, traffic_percentage=traffic_percentage_new)]
+    )
     config = EndpointCoreConfigInput(
         name=endpoint_name,
-        served_models=[_served_model(model_name, model_version, workload_size)],
+        served_models=[served],
+        traffic_config=traffic,
     )
 
     existing = None
@@ -65,6 +72,7 @@ def deploy_endpoint(
         w.serving_endpoints.update_config(
             name=endpoint_name,
             served_models=config.served_models,
+            traffic_config=config.traffic_config,
         )
 
     if wait_ready:
