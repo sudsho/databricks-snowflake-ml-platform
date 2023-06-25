@@ -57,6 +57,21 @@ def register_feature_table(
     )
 
     fs = FeatureStoreClient()
+
+    # data quality gates before we touch the feature store
+    row_count = features.count()
+    if row_count == 0:
+        raise SystemExit("feature build produced zero rows, refusing to write")
+
+    pk = primary_keys[0].lower()
+    dupes = (
+        features.groupBy(pk).count().filter(F.col("count") > 1).limit(1).count()
+    )
+    if dupes:
+        raise SystemExit(f"duplicate primary keys found in {pk}, refusing to write")
+
+    log.info("feature quality gates passed: %d rows, no dupes", row_count)
+
     if not spark.catalog.tableExists(fq):
         log.info("creating feature table %s", fq)
         fs.create_table(
