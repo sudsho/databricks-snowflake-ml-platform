@@ -63,6 +63,10 @@ def population_stability_index(
     return float(np.sum((cur_pct - ref_pct) * np.log(cur_pct / ref_pct)))
 
 
+PSI_WARN = 0.10
+PSI_ALERT = 0.25
+
+
 def analyze(
     spark: SparkSession,
     inference_table: str,
@@ -111,7 +115,11 @@ def analyze(
                 null_rate_cur=float(cur[feat].isna().mean()) if len(cur) else 0.0,
             )
         )
-    return pd.DataFrame([r.__dict__ for r in rows])
+    out = pd.DataFrame([r.__dict__ for r in rows])
+    out["severity"] = out["psi"].apply(
+        lambda p: "alert" if p >= PSI_ALERT else ("warn" if p >= PSI_WARN else "ok")
+    )
+    return out
 
 
 def parse_args() -> argparse.Namespace:
