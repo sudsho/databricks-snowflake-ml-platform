@@ -94,9 +94,12 @@ def lift_at_k(y_true: np.ndarray, y_score: np.ndarray, k: float = 0.10) -> float
 def train(cfg: Dict[str, Any], run_name: str) -> str:
     dbx_cfg = cfg["databricks"]
     df = load_features(dbx_cfg["catalog"], dbx_cfg["schema"], dbx_cfg["feature_table"])
+    df.columns = [c.lower() for c in df.columns]
 
     target = cfg["target_column"].lower()
     id_col = cfg["id_column"].lower()
+    if target not in df.columns:
+        raise SystemExit(f"target column {target} missing from feature table")
     y = df[target].astype(int).values
     X = df.drop(columns=[target, id_col])
 
