@@ -144,7 +144,9 @@ def train(cfg: Dict[str, Any], run_name: str) -> str:
             "log_loss": log_loss(y_test, p_test),
             "brier": brier_score_loss(y_test, p_test),
             "ks": compute_ks(y_test, p_test),
+            "lift_top5": lift_at_k(y_test, p_test, k=0.05),
             "lift_top10": lift_at_k(y_test, p_test, k=0.10),
+            "lift_top20": lift_at_k(y_test, p_test, k=0.20),
         }
         mlflow.log_metrics(metrics)
 
