@@ -134,8 +134,22 @@ The Snowpark feature build runs on an `XS` warehouse and finishes in about 4 min
 cluster (2 DBU/hr). Model Serving is scale-to-zero after 30 min idle. Typical monthly cost
 for a monthly refresh cadence sits below $80 in a dev workspace. See `docs/cost_notes.md`.
 
+## Repo tour
+
+* `src/features/snowpark_features.py`: Snowpark transforms (aggregations, one-hots, ratios).
+* `src/features/register_databricks_fs.py`: read from Snowflake, upsert into Databricks Feature Store, with DQ gates.
+* `src/train/train_churn.py`: XGBoost training with MLflow autolog and churn-domain metrics (KS, lift at 5/10/20).
+* `src/train/register_model.py`: registry transitions including safe archive-then-promote.
+* `src/serve/deploy_serving.py`: Databricks Model Serving endpoint via the SDK with traffic config.
+* `src/serve/batch_score.py`: alt path that writes scores back to Snowflake for the CRM team.
+* `src/monitor/inference_table_analyze.py`: PSI over score + features with severity thresholds.
+* `notebooks/`: five Databricks-import notebooks matching the workflow tasks.
+* `workflows/databricks_workflow.yaml`: the pipeline glue.
+* `terraform/`: Databricks catalog + Snowflake warehouses/roles/schemas.
+
 ## Status
 
 Reference implementation. The Snowpark and Databricks calls target real APIs but the code
 paths are exercised in tests with mocked sessions and MLflow clients so the repo runs on a
-laptop.
+laptop. Snowflake DDL and terraform are usable against real accounts; adjust the account
+id, catalog names, and email addresses to fit your workspace.
