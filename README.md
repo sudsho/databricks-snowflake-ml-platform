@@ -1,5 +1,9 @@
 # databricks-snowflake-ml-platform
 
+[![tests](https://img.shields.io/badge/tests-pytest-blue)](tests/)
+[![python](https://img.shields.io/badge/python-3.10-blue)](requirements.txt)
+[![mlflow](https://img.shields.io/badge/mlflow-2.4-orange)](requirements.txt)
+
 Telco churn prediction platform that reads customer data from Snowflake, engineers features
 with Snowpark ML, trains an XGBoost model on Databricks with MLflow tracking, promotes the
 model through the MLflow Model Registry, and deploys it to a Databricks Model Serving
