@@ -21,8 +21,17 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import List
 
-from snowflake.snowpark import DataFrame, Session
-from snowflake.snowpark import functions as F
+# The Snowpark SDK only needs to be importable when actually talking to Snowflake.
+# Guard the import so this module (and the tests that patch `F`) load with no
+# snowflake-snowpark-python installed and with no credentials present. The local
+# pandas mirror in src/local/pipeline.py reproduces these transforms offline.
+try:  # pragma: no cover - exercised only when snowpark is installed
+    from snowflake.snowpark import DataFrame, Session
+    from snowflake.snowpark import functions as F
+except Exception:  # pragma: no cover
+    DataFrame = object  # type: ignore
+    Session = object  # type: ignore
+    F = None  # type: ignore
 
 
 CONTRACT_TYPES = ["MONTH_TO_MONTH", "ONE_YEAR", "TWO_YEAR"]

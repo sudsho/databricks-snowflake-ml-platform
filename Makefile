@@ -38,3 +38,6 @@ promote-prod:
 
 smoke:
 	python -m src.serve.client_smoke --endpoint churn-scoring-dev
+
+smoke-local:
+	$(PY) scripts/local_smoke.py

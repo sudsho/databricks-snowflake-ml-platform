@@ -1,0 +1,17 @@
+extends: default.yaml
+
+# Offline/local profile used by scripts/local_smoke.py. Tracking is file:./mlruns,
+# no Snowflake, no Databricks. Fewer trees for a fast CPU run and a gate set to the
+# level the synthetic data reliably clears.
+
+databricks:
+  experiment: local_smoke_churn
+
+xgb:
+  n_estimators: 150
+  max_depth: 4
+  min_child_weight: 10
+  scale_pos_weight: 1.0
+
+metrics:
+  minimum_gate: 0.70

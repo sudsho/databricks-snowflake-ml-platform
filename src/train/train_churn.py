@@ -94,6 +94,19 @@ def lift_at_k(y_true: np.ndarray, y_score: np.ndarray, k: float = 0.10) -> float
 def train(cfg: Dict[str, Any], run_name: str) -> str:
     dbx_cfg = cfg["databricks"]
     df = load_features(dbx_cfg["catalog"], dbx_cfg["schema"], dbx_cfg["feature_table"])
+    return train_frame(df, cfg, run_name)
+
+
+def train_frame(df: pd.DataFrame, cfg: Dict[str, Any], run_name: str) -> str:
+    """Train and log against an in-memory feature frame.
+
+    This is the core of `train`, split out so both the Databricks path (which pulls
+    the frame from the Feature Store) and the local offline path (which builds the
+    frame with the pandas mirror in src/local/pipeline.py) share the exact same
+    split, training, metric, MLflow logging, and gate logic.
+    """
+    dbx_cfg = cfg["databricks"]
+    df = df.copy()
     df.columns = [c.lower() for c in df.columns]
 
     target = cfg["target_column"].lower()

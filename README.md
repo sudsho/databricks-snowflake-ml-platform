@@ -76,20 +76,65 @@ tests/                   pytest unit and mock tests
 docs/                    architecture, setup guides, cost notes
 ```
 
-## Quick start (local dev)
+## Quick start (runs offline, no keys)
 
-The training and serving code targets Databricks. Locally you can run the tests and open
-the notebooks. The `docker-compose.yml` spins up a Postgres + MinIO backed MLflow so you
-can iterate without a Databricks cluster.
+Neither Snowflake nor Databricks is needed to run the pipeline end to end. The offline
+path synthesizes the four raw telco tables, rebuilds the exact same features in plain
+pandas (mirroring the Snowpark transforms in `src/features/snowpark_features.py`), trains
+the same XGBoost model through the same `train_frame` code the Databricks job calls, logs
+to a local file-based MLflow (`file:./mlruns`, no server, no Docker), loads the model back,
+and scores a held-out split. CPU only, no credentials, no downloads.
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate            # windows: .venv\Scripts\activate
-pip install -r requirements.txt
-cp .env.example .env
-docker compose up -d                 # local mlflow at http://localhost:5000
-pytest -q
+pip install mlflow xgboost scikit-learn pandas numpy pyyaml pytest
+
+python scripts/local_smoke.py        # or: make smoke-local
 ```
+
+Real, verified output on a laptop CPU (deterministic, seed 7):
+
+```
+====================================================================
+Databricks + Snowflake churn platform - OFFLINE CPU smoke
+====================================================================
+mlflow tracking uri : file:.../databricks-snowflake-ml-platform/mlruns
+synthetic customers : 6000
+feature columns     : 30
+churn positive rate : 0.181
+[0]	train-auc:0.80990	test-auc:0.77694
+[25]	train-auc:0.84715	test-auc:0.80495
+[50]	train-auc:0.85808	test-auc:0.80707
+[75]	train-auc:0.86864	test-auc:0.80723
+[93]	train-auc:0.87590	test-auc:0.80663
+mlflow run_id       : 351e1cfb8eed4b1ebb20bf1a4a904e0c
+loaded model uri    : runs:/351e1cfb8eed4b1ebb20bf1a4a904e0c/model
+--------------------------------------------------------------------
+holdout rows        : 1200
+LOADED-MODEL ROC AUC: 0.8066
+sample predictions  :
+  customer risk=0.1743  actual_churn=0
+  customer risk=0.1891  actual_churn=0
+  customer risk=0.0756  actual_churn=0
+  customer risk=0.0275  actual_churn=0
+  customer risk=0.0249  actual_churn=0
+====================================================================
+OFFLINE SMOKE PASSED
+```
+
+Tests (all offline, mocked Snowflake/Databricks sessions plus the local pipeline):
+
+```bash
+pytest -q
+# 18 passed
+```
+
+The offline AUC (~0.81) is on synthetic data and is not comparable to the real-data
+numbers in the Results table below; it exists to prove the code path runs and the logged
+model loads and scores. The Snowpark heavy lifting, the Databricks Feature Store read, the
+Model Serving endpoint, and the Spark-based drift probe still require the real platforms;
+their SDK imports are guarded so the rest of the repo imports and runs without them.
 
 For the real Snowflake + Databricks path, see `docs/snowflake_setup.md` and
 `docs/databricks_setup.md`.
@@ -149,7 +194,9 @@ for a monthly refresh cadence sits below $80 in a dev workspace. See `docs/cost_
 
 ## Status
 
-Reference implementation. The Snowpark and Databricks calls target real APIs but the code
-paths are exercised in tests with mocked sessions and MLflow clients so the repo runs on a
-laptop. Snowflake DDL and terraform are usable against real accounts; adjust the account
-id, catalog names, and email addresses to fit your workspace.
+Reference implementation with a verified offline path. The Snowpark and Databricks calls
+target real APIs but the code paths are exercised in tests with mocked sessions and MLflow
+clients, and the full features -> train -> MLflow -> load -> predict flow runs offline on
+CPU via `scripts/local_smoke.py` (see Quick start above, real output shown). Snowflake DDL
+and terraform are usable against real accounts; adjust the account id, catalog names, and
+email addresses to fit your workspace.

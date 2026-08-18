@@ -24,7 +24,14 @@ from typing import List
 
 import numpy as np
 import pandas as pd
-from pyspark.sql import SparkSession
+
+# pyspark is only needed for the Databricks path (reading the inference Delta table).
+# Import it lazily inside the functions that use it so the pure-python helpers here
+# (population_stability_index in particular) import and run with no Spark installed.
+try:  # pragma: no cover - exercised only when pyspark is present
+    from pyspark.sql import SparkSession
+except Exception:  # pragma: no cover
+    SparkSession = None  # type: ignore
 
 log = logging.getLogger(__name__)
 
@@ -141,6 +148,11 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     args = parse_args()
+    if SparkSession is None:
+        raise SystemExit(
+            "pyspark is not installed; this drift probe reads a Databricks inference "
+            "Delta table and needs Spark. Install pyspark or run it on Databricks."
+        )
     spark = SparkSession.builder.getOrCreate()
     out = analyze(
         spark,

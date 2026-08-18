@@ -13,13 +13,30 @@ import os
 import time
 
 from databricks.sdk import WorkspaceClient
-from databricks.sdk.service.serving import (
-    EndpointCoreConfigInput,
-    ServedModelInput,
-    ServedModelInputWorkloadSize,
-    TrafficConfig,
-    Route,
-)
+
+# This module targets the databricks-sdk 0.5.x serving API (see requirements.txt). The
+# service-model class names drift between SDK releases, so guard the import: with the
+# pinned SDK the real classes are used; under a newer SDK (or none) we fall back to
+# permissive stand-ins so the module still imports and the mocked tests run. Actual
+# endpoint creation, of course, needs the matching SDK and real Databricks credentials.
+try:  # pragma: no cover - branch depends on installed SDK version
+    from databricks.sdk.service.serving import (
+        EndpointCoreConfigInput,
+        ServedModelInput,
+        ServedModelInputWorkloadSize,
+        TrafficConfig,
+        Route,
+    )
+except Exception:  # pragma: no cover
+    class _ConfigStub:
+        def __init__(self, **kwargs):
+            for k, v in kwargs.items():
+                setattr(self, k, v)
+
+    EndpointCoreConfigInput = ServedModelInput = TrafficConfig = Route = _ConfigStub  # type: ignore
+
+    def ServedModelInputWorkloadSize(value):  # type: ignore
+        return value
 
 log = logging.getLogger(__name__)
 
